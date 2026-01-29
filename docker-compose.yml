@@ -1,0 +1,101 @@
+version: "3.9"
+
+services:
+
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    restart: always
+    environment:
+      POSTGRES_DB: librarydb
+      POSTGRES_USER: library
+      POSTGRES_PASSWORD: library
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./DB.sql:/docker-entrypoint-initdb.d/DB.sql
+
+    networks:
+      - library-net
+
+  eureka-server:
+    build: ./eureka-server
+    container_name: eureka-server
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - library-net
+  config-server:
+    build: ./config-server
+    volumes:
+    - ./config:/config
+    container_name: config-server
+    ports:
+      - "8888:8888"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker,native
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+    depends_on:
+      - postgres
+      - eureka-server
+    networks:
+      - library-net
+
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    depends_on:
+      - eureka-server
+      - config-server
+    networks:
+      - library-net
+
+  department-book-service:
+    build: ./department-book-service
+    container_name: department-book-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    depends_on:
+      - postgres
+      - eureka-server
+      - config-server
+    networks:
+      - library-net
+
+  catalog-book-service:
+    build: ./catalog-book-service
+    container_name: catalog-book-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    depends_on:
+      - postgres
+      - eureka-server
+      - config-server
+    networks:
+      - library-net
+
+  circulation-service:
+    build: ./circulation-service
+    container_name: circulation-service
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    depends_on:
+      - postgres
+      - eureka-server
+      - config-server
+    networks:
+      - library-net
+
+volumes:
+  postgres_data:
+
+networks:
+  library-net:
+    driver: bridge

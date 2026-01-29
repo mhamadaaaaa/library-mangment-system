@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>لوحة تحكم الكتب</title>
+<style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; direction: rtl; margin: 0; background-color: #f5f6fa; }
+    header { background-color: #2c3e50; color: white; padding: 20px; text-align: center; font-size: 24px; }
+    .container { max-width: 1200px; margin: 20px auto; padding: 0 20px; }
+    .btn { padding: 10px 15px; border: none; cursor: pointer; border-radius: 5px; margin: 5px; font-weight: bold; }
+    .btn-add { background-color: #27ae60; color: white; }
+    .btn-delete { background-color: #e74c3c; color: white; }
+    .btn:hover { opacity: 0.9; }
+    table { width: 100%; border-collapse: collapse; margin-top: 20px; background-color: white; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    th, td { padding: 12px; border-bottom: 1px solid #ddd; text-align: center; }
+    th { background-color: #34495e; color: white; }
+    tr:hover { background-color: #f1f1f1; }
+    #addBookForm { display: none; background-color: white; padding: 20px; margin-top: 20px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+    label { display: block; margin-top: 10px; font-weight: bold; }
+    input, select { width: 100%; padding: 8px; margin-top: 5px; border-radius: 5px; border: 1px solid #ccc; }
+    .form-buttons { margin-top: 15px; }
+</style>
+</head>
+<body>
+
+<header>لوحة تحكم الكتب</header>
+<div class="container">
+
+    <button class="btn btn-add" onclick="toggleAddForm(true)">إضافة كتاب جديد</button>
+
+    <div id="addBookForm">
+        <h3>إضافة كتاب</h3>
+        <label>اسم الكتاب:</label>
+        <input type="text" id="bookName">
+        <label>المؤلف:</label>
+        <input type="text" id="bookAuthor">
+        <label>القسم:</label>
+        <select id="bookDept"></select>
+
+        <div class="form-buttons">
+            <button class="btn btn-add" onclick="addBook()">حفظ</button>
+            <button class="btn" onclick="toggleAddForm(false)">إلغاء</button>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>اسم الكتاب</th>
+                <th>المؤلف</th>
+                <th>القسم</th>
+                <th>إجراءات</th>
+            </tr>
+        </thead>
+        <tbody id="booksTable"></tbody>
+    </table>
+</div>
+
+<script>
+const apiBase = "http://localhost:8080";
+
+async function loadDepartments() {
+    const res = await fetch(`${apiBase}/departments`);
+    const data = await res.json();
+    const select = document.getElementById('bookDept');
+    select.innerHTML = '';
+    data.forEach(dept => {
+        const option = document.createElement('option');
+        option.value = dept.id;
+        option.text = dept.name;
+        select.add(option);
+    });
+}
+
+async function loadBooks() {
+    const res = await fetch(`${apiBase}/books`);
+    const books = await res.json();
+    const tbody = document.getElementById('booksTable');
+    tbody.innerHTML = '';
+    books.forEach(book => {
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${book.id}</td>
+            <td>${book.name}</td>
+            <td>${book.author}</td>
+            <td>${book.deptId}</td>
+            <td>
+                <button class="btn btn-delete" onclick="deleteBook(${book.id})">حذف</button>
+            </td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+async function addBook() {
+    const name = document.getElementById('bookName').value;
+    const author = document.getElementById('bookAuthor').value;
+    const deptId = document.getElementById('bookDept').value;
+    if(!name || !author || !deptId) return alert("يرجى تعبئة جميع الحقول");
+
+    const res = await fetch(`${apiBase}/books`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, author, deptId: parseInt(deptId) })
+    });
+
+    if(res.ok){
+        alert("تمت إضافة الكتاب بنجاح");
+        toggleAddForm(false);
+        loadBooks();
+    } else alert("حدث خطأ عند إضافة الكتاب");
+}
+
+async function deleteBook(id) {
+    if(!confirm("هل أنت متأكد من حذف هذا الكتاب؟")) return;
+    const res = await fetch(`${apiBase}/books/${id}`, { method: 'DELETE' });
+    if(res.ok) loadBooks();
+    else alert("حدث خطأ عند الحذف");
+}
+
+function toggleAddForm(show) {
+    document.getElementById('addBookForm').style.display = show ? 'block' : 'none';
+}
+
+// تحميل البيانات عند فتح الصفحة
+loadDepartments();
+loadBooks();
+</script>
+
+</body>
+</html>

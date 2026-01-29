@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>إدارة الإعارات</title>
+<style>
+body { font-family: Arial; direction: rtl; margin: 20px; }
+h1 { color: #2c3e50; }
+table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+th { background-color: #f4f4f4; }
+button { padding: 5px 10px; margin: 2px; cursor: pointer; }
+.btn-add { background-color: #2ecc71; color: white; }
+.btn-delete { background-color: #e74c3c; color: white; }
+</style>
+</head>
+<body>
+
+<h1>إدارة الإعارات</h1>
+<button class="btn-add" onclick="showAddForm()">إضافة إعارة جديدة</button>
+
+<div id="addForm" style="display:none; margin-top:20px;">
+<h3>إضافة إعارة</h3>
+<label>اسم المستعير:</label><br>
+<input type="text" id="borrowerName"><br>
+<label>اختر الكتاب:</label><br>
+<select id="bookSelect"></select><br><br>
+<button onclick="addCirculation()">حفظ</button>
+<button onclick="hideAddForm()">إلغاء</button>
+</div>
+
+<table>
+<thead>
+<tr><th>ID</th><th>اسم المستعير</th><th>Book ID</th><th>إجراءات</th></tr>
+</thead>
+<tbody id="circulationsTable"></tbody>
+</table>
+
+<script>
+const apiBase = "http://localhost:8080";
+
+async function loadBooks() {
+    const res = await fetch(`${apiBase}/books`);
+    const books = await res.json();
+    const select = document.getElementById('bookSelect');
+    select.innerHTML='';
+    books.forEach(b=>{
+        const option=document.createElement('option');
+        option.value=b.id; option.text=`${b.id} - ${b.name}`;
+        select.add(option);
+    });
+}
+
+async function loadCirculations() {
+    const res = await fetch(`${apiBase}/circulations`);
+    const data = await res.json();
+    const tbody = document.getElementById('circulationsTable');
+    tbody.innerHTML='';
+    data.forEach(c=>{
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td>${c.id}</td>
+            <td>${c.borrower_name}</td>
+            <td>${c.book_id}</td>
+            <td><button class="btn-delete" onclick="deleteCirculation(${c.id})">حذف</button></td>
+        `;
+        tbody.appendChild(row);
+    });
+}
+
+async function addCirculation(){
+    const name=document.getElementById('borrowerName').value;
+    const bookId=document.getElementById('bookSelect').value;
+    if(!name || !bookId) return alert("يرجى تعبئة جميع الحقول");
+
+    const res=await fetch(`${apiBase}/circulations`,{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({borrower_name:name, book_id:parseInt(bookId)})
+    });
+    if(res.ok){
+        alert("تمت الإضافة");
+        hideAddForm();
+        loadCirculations();
+    }else alert("خطأ عند الإضافة");
+}
+
+async function deleteCirculation(id){
+    if(!confirm("هل أنت متأكد؟")) return;
+    const res=await fetch(`${apiBase}/circulations/${id}`, {method:'DELETE'});
+    if(res.ok) loadCirculations();
+    else alert("خطأ عند الحذف");
+}
+
+function showAddForm(){ document.getElementById('addForm').style.display='block'; }
+function hideAddForm(){ document.getElementById('addForm').style.display='none'; }
+
+loadBooks();
+loadCirculations();
+</script>
+
+</body>
+</html>
